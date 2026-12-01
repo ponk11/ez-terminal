@@ -2,7 +2,7 @@ services:
   ez-terminal:
     build: .
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1::3000"
     environment:
       EZ_TERMINAL_MODE: docker
       HOST: 0.0.0.0

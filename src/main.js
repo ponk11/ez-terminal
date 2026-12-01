@@ -20,7 +20,7 @@ document.querySelector("#app").innerHTML = `
           </span>
         </button>
       </div>
-      <button class="new-session" id="newSession">
+      <button class="new-session" id="newSession" title="New session (Ctrl/⌘+Shift+N)">
         <span>+</span> New session
       </button>
       <div class="sidebar-footer">
@@ -38,8 +38,11 @@ document.querySelector("#app").innerHTML = `
           <button class="tab-close" id="tabClose" aria-label="Close terminal">×</button>
         </div>
         <div class="top-actions">
-          <button class="icon-button" id="clearButton" title="Clear terminal">⌫</button>
-          <span class="shortcut"><kbd>Ctrl</kbd><kbd>L</kbd></span>
+          <button class="icon-button text-button" id="fontDown" title="Decrease font size" aria-label="Decrease font size">A−</button>
+          <button class="icon-button text-button" id="fontUp" title="Increase font size" aria-label="Increase font size">A+</button>
+          <button class="icon-button" id="copyButton" title="Copy selection" aria-label="Copy selection">⧉</button>
+          <button class="icon-button" id="clearButton" title="Clear terminal (Ctrl/⌘+L)" aria-label="Clear terminal">⌫</button>
+          <button class="icon-button" id="fullscreenButton" title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶</button>
         </div>
       </header>
       <div class="terminal-wrap" id="terminalWrap">
@@ -56,8 +59,9 @@ const terminal = new Terminal({
   cursorBlink: true,
   cursorStyle: "block",
   fontFamily: '"SFMono-Regular", Consolas, "Liberation Mono", monospace',
-  fontSize: 14,
+  fontSize: Math.min(24, Math.max(10, Number(localStorage.getItem("ez-terminal-font-size")) || 14)),
   lineHeight: 1.35,
+  scrollback: 10000,
   theme: {
     background: "#111214",
     foreground: "#e6e8eb",
@@ -82,6 +86,8 @@ terminal.open(terminalElement);
 
 let socket;
 let reconnectTimer;
+let fitFrame;
+let reconnectAttempt = 0;
 function fit() {
   fitAddon.fit();
   if (socket?.readyState === WebSocket.OPEN) {
@@ -91,6 +97,14 @@ function fit() {
       rows: terminal.rows,
     }));
   }
+}
+
+function scheduleFit() {
+  if (fitFrame) cancelAnimationFrame(fitFrame);
+  fitFrame = requestAnimationFrame(() => {
+    fitFrame = undefined;
+    fit();
+  });
 }
 
 function connect() {
@@ -109,6 +123,7 @@ function connect() {
   socket = new WebSocket(`${protocol}//${location.host}/terminal?session=${encodeURIComponent(sessionId)}`);
 
   socket.addEventListener("open", () => {
+    reconnectAttempt = 0;
     sessionState.textContent = "Connected";
     fit();
   });
@@ -134,9 +149,11 @@ function connect() {
   thisSocket.addEventListener("close", () => {
     if (socket !== thisSocket) return;
     sessionState.textContent = "Disconnected";
-    reconnectTimer = setTimeout(() => {
-      if (document.visibilityState === "visible") connect();
-    }, 1500);
+    if (document.visibilityState === "visible") {
+      const delay = Math.min(10000, 1000 * 2 ** reconnectAttempt);
+      reconnectAttempt += 1;
+      reconnectTimer = setTimeout(connect, delay);
+    }
   });
 }
 
@@ -146,8 +163,7 @@ terminal.onData((data) => {
   }
 });
 
-new ResizeObserver(() => fit()).observe(terminalWrap);
-window.addEventListener("resize", fit);
+new ResizeObserver(scheduleFit).observe(terminalWrap);
 function startNewSession() {
   localStorage.removeItem("ez-terminal-session");
   if (socket) socket.close();
@@ -161,8 +177,74 @@ document.querySelector("#clearButton").addEventListener("click", () => {
   terminal.clear();
   terminal.focus();
 });
+document.querySelector("#fontDown").addEventListener("click", () => {
+  terminal.options.fontSize = Math.max(10, terminal.options.fontSize - 1);
+  localStorage.setItem("ez-terminal-font-size", String(terminal.options.fontSize));
+  scheduleFit();
+  terminal.focus();
+});
+document.querySelector("#fontUp").addEventListener("click", () => {
+  terminal.options.fontSize = Math.min(24, terminal.options.fontSize + 1);
+  localStorage.setItem("ez-terminal-font-size", String(terminal.options.fontSize));
+  scheduleFit();
+  terminal.focus();
+});
+document.querySelector("#copyButton").addEventListener("click", async () => {
+  const selection = terminal.getSelection();
+  if (!selection) {
+    sessionState.textContent = "Select text to copy";
+    terminal.focus();
+    return;
+  }
+  try {
+    const previousState = sessionState.textContent;
+    await navigator.clipboard.writeText(selection);
+    sessionState.textContent = "Copied";
+    setTimeout(() => {
+      if (sessionState.textContent === "Copied") sessionState.textContent = previousState;
+    }, 1200);
+  } catch (error) {
+    sessionState.textContent = `Copy failed: ${error.message}`;
+  }
+});
+document.querySelector("#fullscreenButton").addEventListener("click", async () => {
+  const workspace = document.querySelector(".workspace");
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      await workspace.requestFullscreen();
+    }
+    scheduleFit();
+    terminal.focus();
+  } catch (error) {
+    sessionState.textContent = `Fullscreen unavailable: ${error.message}`;
+  }
+});
 document.querySelector("#menuButton").addEventListener("click", () => {
   document.querySelector(".sidebar").classList.toggle("open");
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  if (socket?.readyState === WebSocket.CLOSED || socket?.readyState === WebSocket.CLOSING) connect();
+  scheduleFit();
+});
+document.addEventListener("fullscreenchange", scheduleFit);
+
+terminal.attachCustomKeyEventHandler((event) => {
+  if (event.type !== "keydown" || !(event.ctrlKey || event.metaKey)) return true;
+  if (event.key.toLowerCase() === "l") {
+    event.preventDefault();
+    terminal.clear();
+    return false;
+  }
+  if (event.key.toLowerCase() === "n" && event.shiftKey) {
+    event.preventDefault();
+    startNewSession();
+    return false;
+  }
+  return true;
 });
 
 fetch("/api/status")
@@ -171,6 +253,8 @@ fetch("/api/status")
     document.querySelector("#storageLabel").textContent =
       status.mode === "docker" ? "Docker storage" : "Local host storage";
   })
-  .catch(() => {});
+  .catch((error) => {
+    sessionState.textContent = `Status unavailable: ${error.message}`;
+  });
 
 connect();

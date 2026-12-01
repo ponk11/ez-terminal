@@ -210,7 +210,7 @@ button {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-left: auto;
 }
 
@@ -232,28 +232,23 @@ button {
   color: #dfe2e6;
 }
 
+.text-button {
+  width: 34px;
+  color: #a7abb2;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.icon-button:focus-visible,
+.session-row:focus-visible,
+.new-session:focus-visible {
+  outline: 2px solid #64d69c;
+  outline-offset: 2px;
+}
+
 .menu-button {
   display: none;
   margin-right: 8px;
-}
-
-.shortcut {
-  display: flex;
-  gap: 3px;
-  color: #777b82;
-  font-size: 10px;
-}
-
-kbd {
-  min-width: 20px;
-  padding: 3px 5px;
-  border: 1px solid #303238;
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: #1b1c1f;
-  color: #9a9da3;
-  font-family: inherit;
-  text-align: center;
 }
 
 .terminal-wrap {
@@ -305,7 +300,7 @@ kbd {
     padding: 10px 8px 12px;
   }
 
-  .shortcut {
-    display: none;
+  .top-actions {
+    gap: 1px;
   }
 }

@@ -57,7 +57,17 @@ SSH and other command-line tools are available inside each mini-VPS container. S
 Start it with Docker Compose:
 
 ```bash
-docker compose up --build
+docker compose up --build -d
 ```
+
+This starts the VPS in the background. Docker chooses an available localhost port, so this also works when port 3000 is already in use. Find the assigned port:
+
+```bash
+docker compose port ez-terminal 3000
+```
+
+Open the address shown (for example, `http://127.0.0.1:32768`).
+
+If Compose reports that the service is not running, check its state and startup logs with `docker compose ps -a` and `docker compose logs ez-terminal`. Stop the VPS with `docker compose down`.
 
 The Docker Compose setup mounts the Docker socket, which grants EZ-Terminal control of Docker on the host. Run it only on a machine you trust and keep it bound to localhost.
