@@ -2,11 +2,14 @@ services:
   ez-terminal:
     build: .
     ports:
-      - "127.0.0.1::3000"
+      - "127.0.0.1:3000:3000"
     environment:
       EZ_TERMINAL_MODE: docker
       HOST: 0.0.0.0
       PORT: 3000
+      EZ_TERMINAL_VPS_CPUS: ${EZ_TERMINAL_VPS_CPUS:-1}
+      EZ_TERMINAL_VPS_MEMORY: ${EZ_TERMINAL_VPS_MEMORY:-1g}
+      EZ_TERMINAL_VPS_PIDS_LIMIT: ${EZ_TERMINAL_VPS_PIDS_LIMIT:-256}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     restart: unless-stopped

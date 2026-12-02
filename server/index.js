@@ -25,6 +25,18 @@ const execFileAsync = promisify(execFile);
 const sessions = new Map();
 const sessionLifetimeMs = 30 * 60 * 1000;
 const maxOutputBuffer = 256 * 1024;
+const vpsCpuLimit = Number(process.env.EZ_TERMINAL_VPS_CPUS ?? 1);
+const vpsMemoryLimit = process.env.EZ_TERMINAL_VPS_MEMORY ?? "1g";
+const vpsPidsLimit = Number(process.env.EZ_TERMINAL_VPS_PIDS_LIMIT ?? 256);
+if (!Number.isFinite(vpsCpuLimit) || vpsCpuLimit <= 0) {
+  throw new Error("EZ_TERMINAL_VPS_CPUS must be a positive number");
+}
+if (!/^\d+[bkmg]$/i.test(vpsMemoryLimit)) {
+  throw new Error("EZ_TERMINAL_VPS_MEMORY must be a Docker memory value such as 512m or 1g");
+}
+if (!Number.isInteger(vpsPidsLimit) || vpsPidsLimit < 1) {
+  throw new Error("EZ_TERMINAL_VPS_PIDS_LIMIT must be a positive integer");
+}
 
 function resolveHostShell() {
   if (os.platform() === "win32") {
@@ -118,6 +130,14 @@ wss.on("connection", async (socket, request) => {
           containerName,
           "--hostname",
           "ez-terminal",
+          "--cpus",
+          String(vpsCpuLimit),
+          "--memory",
+          vpsMemoryLimit,
+          "--memory-swap",
+          vpsMemoryLimit,
+          "--pids-limit",
+          String(vpsPidsLimit),
           "-v",
           `${volumeName}:/workspace`,
           "-w",

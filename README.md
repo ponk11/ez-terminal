@@ -50,23 +50,31 @@ This application runs commands with the permissions of the user who started it. 
 
 ## Optional Docker mini-VPS mode
 
-Docker mode gives each browser session an isolated Ubuntu container with a persistent named volume mounted at `/workspace`. The storage is bounded only by the Docker host's available disk.
+Docker mode uses the computer running Docker as the host and gives each browser session an Ubuntu container with a persistent named volume mounted at `/workspace`. Each container is limited to 1 CPU, 1 GiB of RAM (no extra swap), and 256 processes by default. These limits apply per session, so multiple sessions can use those limits independently. The persistent volume has no size quota and can use the Docker host's available disk.
 
 SSH and other command-line tools are available inside each mini-VPS container. SSH keys and files placed under `/workspace` remain stored in the session's Docker volume across browser reconnects and server restarts. Containers are automatically recreated from the same volume when needed.
+
+To change the per-container limits, set these variables when starting Compose. For example, to allow up to 2 CPUs, 2 GiB of RAM, and 512 processes per session:
+
+```bash
+EZ_TERMINAL_VPS_CPUS=2 \
+EZ_TERMINAL_VPS_MEMORY=2g \
+EZ_TERMINAL_VPS_PIDS_LIMIT=512 \
+DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=1 \
+docker compose up --build -d
+```
+
+The containers share the host's Linux kernel; they are resource-limited containers, not full virtual machines, and are not suitable for running Pterodactyl Wings.
 
 Start it with Docker Compose:
 
 ```bash
-docker compose up --build -d
+DOCKER_BUILDKIT=0 COMPOSE_DOCKER_CLI_BUILD=1 docker compose up --build -d
 ```
 
-This starts the VPS in the background. Docker chooses an available localhost port, so this also works when port 3000 is already in use. Find the assigned port:
+This starts the VPS in the background on `http://localhost:3000`. If you are using a remote VS Code workspace, forward port `3000` from the **Ports** panel and open the forwarded address. The Docker socket remains mounted, so sessions opened through that address can still create their own VPS containers.
 
-```bash
-docker compose port ez-terminal 3000
-```
-
-Open the address shown (for example, `http://127.0.0.1:32768`).
+The build command uses Docker's legacy builder to work around a BuildKit snapshot-cache error that can occur on some hosts. If your Docker host does not have that issue, `docker compose up --build -d` also works.
 
 If Compose reports that the service is not running, check its state and startup logs with `docker compose ps -a` and `docker compose logs ez-terminal`. Stop the VPS with `docker compose down`.
 
