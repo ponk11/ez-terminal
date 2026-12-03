@@ -15,7 +15,7 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000`. The server binds to `127.0.0.1` by default, so it is not exposed to other devices on the network.
+Open `http://localhost:3001`. The server binds to `127.0.0.1` by default, so it is not exposed to other devices on the network.
 
 ## Reliable sessions
 
@@ -35,10 +35,10 @@ npm run dev
 Set a custom host or port when needed:
 
 ```bash
-HOST=127.0.0.1 PORT=3000 npm start
+HOST=127.0.0.1 PORT=3001 npm start
 ```
 
-When `PORT` is not specified and port 3000 is occupied, EZ-Terminal tries ports 3001 through 3009 and reports the port it selected. Set `PORT` explicitly when you need a fixed port; startup will then report an occupied port clearly instead of changing it.
+When `PORT` is not specified and port 3001 is occupied, EZ-Terminal tries ports 3002 through 3011 and reports the port it selected. Set `PORT` explicitly when you need a fixed port; startup will then report an occupied port clearly instead of changing it.
 
 ## Shell behavior
 
